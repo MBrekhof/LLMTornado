@@ -19,6 +19,10 @@ public class PgVectorCollectionClient
 
     private string GetTableName() => $"{_collection.Name}_vectors";
 
+    // Postgres TEXT/VARCHAR cannot store \0 bytes (error 22021).
+    // Documents coming from PDF/OCR pipelines often contain them; strip silently.
+    private static string StripNulls(string s) => s.Replace("\0", string.Empty);
+
     public async Task<PgVectorEntry?> GetAsync(string id)
     {
         List<PgVectorEntry> entries = await GetAsync([id]);
@@ -97,7 +101,7 @@ public class PgVectorCollectionClient
         }
 
         queryBuilder.AppendLine($"""
-                                 ORDER BY distance desc
+                                 ORDER BY distance asc
                                  LIMIT @limit
                                  """);
 
@@ -154,15 +158,15 @@ public class PgVectorCollectionClient
 
                 await using NpgsqlCommand cmd = new NpgsqlCommand(query, connection, transaction);
                 cmd.Parameters.AddWithValue("id", ids[i]);
-                cmd.Parameters.AddWithValue("document", documents != null && i < documents.Count ? (object)documents[i] : DBNull.Value);
-                
-                string metadataJson = metadatas != null && i < metadatas.Count 
-                    ? JsonSerializer.Serialize(metadatas[i]) 
+                cmd.Parameters.AddWithValue("document", documents != null && i < documents.Count ? (object)StripNulls(documents[i]) : DBNull.Value);
+
+                string metadataJson = metadatas != null && i < metadatas.Count
+                    ? JsonSerializer.Serialize(metadatas[i])
                     : "{}";
                 cmd.Parameters.AddWithValue("metadata", metadataJson);
-                
-                string? embeddingStr = embeddings != null && i < embeddings.Count 
-                    ? $"[{string.Join(",", embeddings[i])}]" 
+
+                string? embeddingStr = embeddings != null && i < embeddings.Count
+                    ? $"[{string.Join(",", embeddings[i])}]"
                     : null;
                 cmd.Parameters.AddWithValue("embedding", embeddingStr != null ? (object)embeddingStr : DBNull.Value);
 
@@ -200,7 +204,7 @@ public class PgVectorCollectionClient
                 if (documents != null && i < documents.Count)
                 {
                     setParts.Add("document = @document");
-                    cmd.Parameters.AddWithValue("document", documents[i]);
+                    cmd.Parameters.AddWithValue("document", StripNulls(documents[i]));
                 }
 
                 if (metadatas != null && i < metadatas.Count)
@@ -268,15 +272,15 @@ public class PgVectorCollectionClient
 
                 await using NpgsqlCommand cmd = new NpgsqlCommand(query, connection, transaction);
                 cmd.Parameters.AddWithValue("id", ids[i]);
-                cmd.Parameters.AddWithValue("document", documents != null && i < documents.Count ? (object)documents[i] : DBNull.Value);
-                
-                string metadataJson = metadatas != null && i < metadatas.Count 
-                    ? JsonSerializer.Serialize(metadatas[i]) 
+                cmd.Parameters.AddWithValue("document", documents != null && i < documents.Count ? (object)StripNulls(documents[i]) : DBNull.Value);
+
+                string metadataJson = metadatas != null && i < metadatas.Count
+                    ? JsonSerializer.Serialize(metadatas[i])
                     : "{}";
                 cmd.Parameters.AddWithValue("metadata", metadataJson);
-                
-                string? embeddingStr = embeddings != null && i < embeddings.Count 
-                    ? $"[{string.Join(",", embeddings[i])}]" 
+
+                string? embeddingStr = embeddings != null && i < embeddings.Count
+                    ? $"[{string.Join(",", embeddings[i])}]"
                     : null;
                 cmd.Parameters.AddWithValue("embedding", embeddingStr != null ? (object)embeddingStr : DBNull.Value);
 
