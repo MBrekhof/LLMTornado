@@ -285,7 +285,7 @@ public class ResponseComputerUseTool : ResponseTool
     /// Execution environment for the computer use tool (browser / mac / windows / ubuntu).
     /// </summary>
     [JsonProperty("environment")]
-    public ResponseComputerEnvironment Environment { get; set; } = ResponseComputerEnvironment.Browser;
+    public ResponseComputerEnvironment? Environment { get; set; } = ResponseComputerEnvironment.Browser;
 }
 
 /// <summary>
